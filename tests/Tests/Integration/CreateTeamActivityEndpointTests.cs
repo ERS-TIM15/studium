@@ -32,7 +32,7 @@ public sealed class CreateTeamActivityEndpointTests
         DateTime StartDate,
         DateTime EndDate);
 
-    private static string CreateTeamActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateActivity";
+    private static string CreateTeamActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateTeamActivity";
 
     private static CreateTeamActivityBody ValidBody(
         string name = "Timski projekat",

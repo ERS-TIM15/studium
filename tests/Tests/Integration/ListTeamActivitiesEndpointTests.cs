@@ -13,7 +13,7 @@ namespace Tests.Integration;
 [TestFixture]
 public sealed class ListTeamActivitiesEndpointTests
 {
-    private const string ListActivitiesPath = "/ListActivities";
+    private const string ListTeamActivitiesPath = "/ListTeamActivities";
     private const string ExistingOfferingSlug = "ERS-2026-27-00001";
     private static readonly DateTime Start = new(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime End = new(2026, 3, 15, 23, 59, 0, DateTimeKind.Utc);
@@ -32,7 +32,7 @@ public sealed class ListTeamActivitiesEndpointTests
         DateTime StartDate,
         DateTime EndDate);
 
-    private static string CreateTeamActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateActivity";
+    private static string CreateTeamActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateTeamActivity";
 
     private static CreateTeamActivityBody ValidBody(
         string name = "Timski projekat",
@@ -67,7 +67,7 @@ public sealed class ListTeamActivitiesEndpointTests
         using var factory = CreateFactory();
         using var client = SessionClients.CreateForTeacher(factory);
 
-        var response = await client.GetAsync(ListActivitiesPath);
+        var response = await client.GetAsync(ListTeamActivitiesPath);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -88,7 +88,7 @@ public sealed class ListTeamActivitiesEndpointTests
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var posted = await created.Content.ReadFromJsonAsync<ActivityResponse>();
 
-        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListActivitiesPath);
+        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListTeamActivitiesPath);
 
         Assert.That(activities, Is.Not.Null);
         Assert.That(activities, Has.Length.EqualTo(1));
@@ -115,7 +115,7 @@ public sealed class ListTeamActivitiesEndpointTests
             Assert.That(earlier.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         });
 
-        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListActivitiesPath);
+        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListTeamActivitiesPath);
 
         Assert.That(activities, Is.Not.Null);
         Assert.That(
@@ -129,7 +129,7 @@ public sealed class ListTeamActivitiesEndpointTests
         using var factory = CreateFactoryWithRepository(new CanceledTeamActivityRepository());
         using var client = SessionClients.CreateForTeacher(factory);
 
-        var response = await client.GetAsync(ListActivitiesPath);
+        var response = await client.GetAsync(ListTeamActivitiesPath);
 
         // 499 = klijent je zatvorio zahtev; mapiranje iz Program.cs za
         // neuspešan ListTeamActivitiesResult mora ostati na ovom statusu.
@@ -144,7 +144,7 @@ public sealed class ListTeamActivitiesEndpointTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(ListActivitiesPath);
+        var response = await client.GetAsync(ListTeamActivitiesPath);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
     }

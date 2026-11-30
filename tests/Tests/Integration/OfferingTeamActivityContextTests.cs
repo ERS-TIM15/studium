@@ -33,7 +33,7 @@ public sealed class OfferingTeamActivityContextTests
         using var factory = CreateFactory();
         using var client = SessionClients.CreateForTeacher(factory);
 
-        var response = await client.PostAsJsonAsync("/Course/ERS-2026-27-00001/CreateActivity", new
+        var response = await client.PostAsJsonAsync("/Course/ERS-2026-27-00001/CreateTeamActivity", new
         {
             name = "Projekat (izvođenje)",
             description = "Aktivnost vezana za izvođenje predmeta",
@@ -57,7 +57,7 @@ public sealed class OfferingTeamActivityContextTests
         using var factory = CreateFactory();
         using var client = SessionClients.CreateForTeacher(factory);
 
-        var response = await client.PostAsJsonAsync("/Course/ERS-11111/CreateActivity", new
+        var response = await client.PostAsJsonAsync("/Course/ERS-11111/CreateTeamActivity", new
         {
             name = "Projekat (katalog)",
             description = "Oznaka predmeta, ne izvođenja",
@@ -74,7 +74,7 @@ public sealed class OfferingTeamActivityContextTests
         using var factory = CreateFactory();
         using var client = SessionClients.CreateForTeacher(factory);
 
-        await client.PostAsJsonAsync("/Course/OIB-2026-27-00002/CreateActivity", new
+        await client.PostAsJsonAsync("/Course/OIB-2026-27-00002/CreateTeamActivity", new
         {
             name = "Vežbe",
             description = "Uz izvođenje OIB",
@@ -82,7 +82,7 @@ public sealed class OfferingTeamActivityContextTests
             endDate = End
         });
 
-        var activities = await client.GetFromJsonAsync<List<ActivityResponse>>("/ListActivities");
+        var activities = await client.GetFromJsonAsync<List<ActivityResponse>>("/ListTeamActivities");
 
         Assert.That(activities, Has.Exactly(1).Matches<ActivityResponse>(activity =>
             activity.OfferingId == OibOffering && activity.Name == "Vežbe"));

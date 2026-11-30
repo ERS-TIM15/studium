@@ -224,7 +224,7 @@ app.MapGet("/courses", async (
 // je ITeamActivityContextReader, pa se kasnije može zameniti ST-004 čitaocem.
 // ST-021: aktivnost kreira samo nastavno osoblje izvođenja. Identitet dolazi isključivo
 // iz sesije (US-7.5); nema zaglavlja koje klijent bira.
-app.MapPost("/Course/{contextSlug}/CreateActivity", async (
+app.MapPost("/Course/{contextSlug}/CreateTeamActivity", async (
     string contextSlug,
     CreateTeamActivityRequest request,
     ClaimsPrincipal user,
@@ -275,7 +275,7 @@ app.MapPost("/Course/{contextSlug}/CreateActivity", async (
     };
 }).RequireAuthorization(SessionOnlyPolicy);
 
-app.MapGet("/ListActivities", async (
+app.MapGet("/ListTeamActivities", async (
     ListTeamActivitiesHandler handler,
     CancellationToken cancellationToken) =>
 {
