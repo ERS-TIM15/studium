@@ -6,6 +6,7 @@ using Api.Home;
 using Api.Identity;
 using Api.Materials;
 using Application.Activities;
+using Application.TeamActivities;
 using Application.Courses;
 using Application.Dashboard;
 using Domain.Dashboard;
@@ -18,6 +19,7 @@ using Infrastructure.Identity;
 using Microsoft.AspNetCore.Authentication;
 using Application.Home;
 using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 // Iz main (ST-006 i drugi timovi)
 using Application.Interfaces;
 using Application.Materials;
@@ -108,16 +110,16 @@ builder.Services.AddAuthorization(options =>
 });
 
 // Memorijski adapter mora biti singleton da bi aktivnosti preživele između zahteva.
-builder.Services.AddSingleton<IActivityRepository>(_ => DemoData.CreateActivityRepository());
+builder.Services.AddSingleton<ITeamActivityRepository>(_ => DemoData.CreateTeamActivityRepository());
 // ST-004: aktivnosti se vezuju za izvođenje predmeta. Ruta, rukovaoci, domen i
 // repozitorijum ostaju isti; menja se samo čitalac konteksta. Demo spisak izvođenja
 // (DemoActivityOfferings) se zamenjuje ST-004 čitaocem kada njihov model uđe u main.
-builder.Services.AddSingleton<IActivityContextReader>(serviceProvider =>
-    new OfferingActivityContextReader(
+builder.Services.AddSingleton<ITeamActivityContextReader>(serviceProvider =>
+    new OfferingTeamActivityContextReader(
         serviceProvider.GetRequiredService<ICourseReader>(),
         DemoActivityOfferings.Create()));
-builder.Services.AddScoped<CreateActivityHandler>();
-builder.Services.AddScoped<ListActivitiesHandler>();
+builder.Services.AddScoped<CreateTeamActivityHandler>();
+builder.Services.AddScoped<ListTeamActivitiesHandler>();
 
 // Memorijski adapter mora biti singleton da bi izmene timova preživele između zahteva.
 builder.Services.AddSingleton<ITeamRepository>(_ => DemoData.CreateTeamRepository());
@@ -217,17 +219,16 @@ app.MapGet("/courses", async (
     return Results.Ok(courses);
 });
 
-// Demonstracioni tok aktivnosti: memorijski adapter i bez autentifikacije.
-// Ne predstavlja završenu funkcionalnost ST-021 niti proveru prava nad izvođenjem.
-// Oznaka konteksta je oblika OZNAKA-xxxxx, npr. ERS-11111; razrešava je
-// IActivityContextReader, pa se kasnije može zameniti oznakom izvođenja predmeta.
+// Demonstracioni tok aktivnosti: memorijski adapter, bez trajnog skladišta.
+// Oznaka konteksta je oblika OZNAKA-GODINA-xxxxx (npr. ERS-2026-27-00001); razrešava
+// je ITeamActivityContextReader, pa se kasnije može zameniti ST-004 čitaocem.
 // ST-021: aktivnost kreira samo nastavno osoblje izvođenja. Identitet dolazi isključivo
 // iz sesije (US-7.5); nema zaglavlja koje klijent bira.
 app.MapPost("/Course/{contextSlug}/CreateActivity", async (
     string contextSlug,
-    CreateActivityRequest request,
+    CreateTeamActivityRequest request,
     ClaimsPrincipal user,
-    CreateActivityHandler handler,
+    CreateTeamActivityHandler handler,
     CancellationToken cancellationToken) =>
 {
     if (!user.TryGetSessionUserId(out var requestingUserId))
@@ -238,7 +239,7 @@ app.MapPost("/Course/{contextSlug}/CreateActivity", async (
     }
 
     var result = await handler.HandleAsync(
-        new CreateActivityCommand(
+        new CreateTeamActivityCommand(
             contextSlug,
             request.Name,
             request.Description,
@@ -249,33 +250,33 @@ app.MapPost("/Course/{contextSlug}/CreateActivity", async (
 
     return result.Status switch
     {
-        CreateActivityStatus.Created => Results.Json(
-            result.Activity,
+        CreateTeamActivityStatus.Created => Results.Json(
+            result.TeamActivity,
             statusCode: StatusCodes.Status201Created),
-        CreateActivityStatus.ContextNotFound => Results.Problem(
+        CreateTeamActivityStatus.ContextNotFound => Results.Problem(
             title: "Predmet ili izvođenje nije pronađeno",
             detail: result.Error,
             statusCode: StatusCodes.Status404NotFound),
-        CreateActivityStatus.InvalidRequest => Results.ValidationProblem(
+        CreateTeamActivityStatus.InvalidRequest => Results.ValidationProblem(
             new Dictionary<string, string[]>
             {
                 ["activity"] = new[] { result.Error ?? "Nevažeći podaci aktivnosti." }
             }),
-        CreateActivityStatus.Conflict => Results.Problem(
+        CreateTeamActivityStatus.Conflict => Results.Problem(
             title: "Aktivnost već postoji",
             detail: result.Error,
             statusCode: StatusCodes.Status409Conflict),
-        CreateActivityStatus.Forbidden => Results.Problem(
+        CreateTeamActivityStatus.Forbidden => Results.Problem(
             title: "Nedovoljno ovlašćenje",
             detail: result.Error,
             statusCode: StatusCodes.Status403Forbidden),
-        CreateActivityStatus.Canceled => Results.StatusCode(StatusCodes.Status499ClientClosedRequest),
+        CreateTeamActivityStatus.Canceled => Results.StatusCode(StatusCodes.Status499ClientClosedRequest),
         _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
     };
 }).RequireAuthorization(SessionOnlyPolicy);
 
 app.MapGet("/ListActivities", async (
-    ListActivitiesHandler handler,
+    ListTeamActivitiesHandler handler,
     CancellationToken cancellationToken) =>
 {
     var result = await handler.HandleAsync(cancellationToken);

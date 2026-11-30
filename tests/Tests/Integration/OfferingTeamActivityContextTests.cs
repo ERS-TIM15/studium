@@ -1,9 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
-using Application.Activities;
+using Application.TeamActivities;
 using Application.Courses;
 using Domain.Offerings;
-using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -14,11 +14,11 @@ namespace Tests.Integration;
 /// <summary>
 /// ST-021 + ST-004: dokaz da aktivnosti mogu da pripadaju izvođenju predmeta bez izmene
 /// ruta, rukovalaca, domena i repozitorijuma — menja se samo implementacija porta
-/// <see cref="IActivityContextReader"/>. Izvođenja se u testu zadaju lokalno, pa ovaj
+/// <see cref="ITeamActivityContextReader"/>. Izvođenja se u testu zadaju lokalno, pa ovaj
 /// prototip ne dira ST-004 demo podatke, portove ni registracije u Program.cs.
 /// </summary>
 [TestFixture]
-public sealed class OfferingActivityContextTests
+public sealed class OfferingTeamActivityContextTests
 {
     private static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid OibId = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -28,7 +28,7 @@ public sealed class OfferingActivityContextTests
     private static readonly DateTime End = new(2026, 3, 15, 23, 59, 0, DateTimeKind.Utc);
 
     [Test]
-    public async Task CreateActivity_WithOfferingSlug_StoresOfferingAsContext()
+    public async Task CreateTeamActivity_WithOfferingSlug_StoresOfferingAsContext()
     {
         using var factory = CreateFactory();
         using var client = SessionClients.CreateForTeacher(factory);
@@ -46,13 +46,13 @@ public sealed class OfferingActivityContextTests
         var created = await response.Content.ReadFromJsonAsync<ActivityResponse>();
         Assert.Multiple(() =>
         {
-            Assert.That(created!.ContextId, Is.EqualTo(ErsOffering));
+            Assert.That(created!.OfferingId, Is.EqualTo(ErsOffering));
             Assert.That(created.Name, Is.EqualTo("Projekat (izvođenje)"));
         });
     }
 
     [Test]
-    public async Task CreateActivity_WithCatalogCourseSlug_IsRejectedWhenOfferingsResolveTheContext()
+    public async Task CreateTeamActivity_WithCatalogCourseSlug_IsRejectedWhenOfferingsResolveTheContext()
     {
         using var factory = CreateFactory();
         using var client = SessionClients.CreateForTeacher(factory);
@@ -69,7 +69,7 @@ public sealed class OfferingActivityContextTests
     }
 
     [Test]
-    public async Task ListActivities_ReturnsActivityStoredForOffering()
+    public async Task ListTeamActivities_ReturnsActivityStoredForOffering()
     {
         using var factory = CreateFactory();
         using var client = SessionClients.CreateForTeacher(factory);
@@ -85,16 +85,16 @@ public sealed class OfferingActivityContextTests
         var activities = await client.GetFromJsonAsync<List<ActivityResponse>>("/ListActivities");
 
         Assert.That(activities, Has.Exactly(1).Matches<ActivityResponse>(activity =>
-            activity.ContextId == OibOffering && activity.Name == "Vežbe"));
+            activity.OfferingId == OibOffering && activity.Name == "Vežbe"));
     }
 
     private static WebApplicationFactory<Program> CreateFactory() =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {
-                services.RemoveAll<IActivityContextReader>();
-                services.AddSingleton<IActivityContextReader>(provider =>
-                    new OfferingActivityContextReader(
+                services.RemoveAll<ITeamActivityContextReader>();
+                services.AddSingleton<ITeamActivityContextReader>(provider =>
+                    new OfferingTeamActivityContextReader(
                         provider.GetRequiredService<ICourseReader>(),
                         new[]
                         {
@@ -103,5 +103,5 @@ public sealed class OfferingActivityContextTests
                         }));
             }));
 
-    private sealed record ActivityResponse(Guid Id, Guid ContextId, string Name);
+    private sealed record ActivityResponse(Guid Id, Guid OfferingId, string Name);
 }

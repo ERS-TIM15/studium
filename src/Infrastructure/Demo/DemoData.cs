@@ -1,4 +1,5 @@
 using Application.Activities;
+using Application.TeamActivities;
 using Application.Courses;
 using Application.Engagements;
 using Application.Enrollments;
@@ -11,6 +12,7 @@ using Domain.Enrollments;
 using Domain.Offerings;
 using Domain.Staff;
 using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 using Infrastructure.Courses;
 using Infrastructure.Engagements;
 using Infrastructure.Enrollments;
@@ -75,9 +77,9 @@ public static class DemoData
             (DemoAssistantId, DemoActivityOfferings.OibOfferingId)
         });
 
-    public static IActivityRepository CreateActivityRepository()
+    public static ITeamActivityRepository CreateTeamActivityRepository()
     {
-        return new InMemoryActivityRepository();
+        return new InMemoryTeamActivityRepository();
     }
 
     public static IOfferingAccessReader CreateOfferingAccessReader()
