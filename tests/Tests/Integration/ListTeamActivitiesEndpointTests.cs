@@ -1,7 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
-using Application.Activities;
-using Domain.Activity;
+using Application.TeamActivities;
+using Domain.TeamActivities;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,9 +11,9 @@ using NUnit.Framework;
 namespace Tests.Integration;
 
 [TestFixture]
-public sealed class ListActivitiesEndpointTests
+public sealed class ListTeamActivitiesEndpointTests
 {
-    private const string ListActivitiesPath = "/ListActivities";
+    private const string ListTeamActivitiesPath = "/ListTeamActivities";
     private const string ExistingOfferingSlug = "ERS-2026-27-00001";
     private static readonly DateTime Start = new(2026, 3, 1, 8, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime End = new(2026, 3, 15, 23, 59, 0, DateTimeKind.Utc);
@@ -26,13 +26,13 @@ public sealed class ListActivitiesEndpointTests
 
     private sealed record ActivityResponse(
         Guid Id,
-        Guid ContextId,
+        Guid OfferingId,
         string Name,
         string Description,
         DateTime StartDate,
         DateTime EndDate);
 
-    private static string CreateActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateActivity";
+    private static string CreateActivityPath(string contextSlug) => $"/Course/{contextSlug}/CreateTeamActivity";
 
     private static CreateActivityBody ValidBody(
         string name = "Timski projekat",
@@ -42,23 +42,23 @@ public sealed class ListActivitiesEndpointTests
 
     private static WebApplicationFactory<Program> CreateFactory() => new();
 
-    private static WebApplicationFactory<Program> CreateFactoryWithRepository(IActivityRepository repository) =>
+    private static WebApplicationFactory<Program> CreateFactoryWithRepository(ITeamActivityRepository repository) =>
         new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
             builder.ConfigureServices(services =>
             {
-                services.RemoveAll<IActivityRepository>();
+                services.RemoveAll<ITeamActivityRepository>();
                 services.AddSingleton(repository);
             }));
 
-    private sealed class CanceledActivityRepository : IActivityRepository
+    private sealed class CanceledTeamActivityRepository : ITeamActivityRepository
     {
-        public Task<ActivityAddResult> AddAsync(
-            Activity? activity,
+        public Task<TeamActivityAddResult> AddAsync(
+            TeamActivity? activity,
             CancellationToken cancellationToken = default) =>
-            Task.FromResult(ActivityAddResult.Canceled());
+            Task.FromResult(TeamActivityAddResult.Canceled());
 
-        public Task<ActivityListResult> ListAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(ActivityListResult.Canceled());
+        public Task<TeamActivityListResult> ListAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(TeamActivityListResult.Canceled());
     }
 
     [Test]
@@ -67,7 +67,7 @@ public sealed class ListActivitiesEndpointTests
         using var factory = CreateFactory();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(ListActivitiesPath);
+        var response = await client.GetAsync(ListTeamActivitiesPath);
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
 
@@ -88,7 +88,7 @@ public sealed class ListActivitiesEndpointTests
         Assert.That(created.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         var posted = await created.Content.ReadFromJsonAsync<ActivityResponse>();
 
-        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListActivitiesPath);
+        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListTeamActivitiesPath);
 
         Assert.That(activities, Is.Not.Null);
         Assert.That(activities, Has.Length.EqualTo(1));
@@ -115,7 +115,7 @@ public sealed class ListActivitiesEndpointTests
             Assert.That(earlier.StatusCode, Is.EqualTo(HttpStatusCode.Created));
         });
 
-        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListActivitiesPath);
+        var activities = await client.GetFromJsonAsync<ActivityResponse[]>(ListTeamActivitiesPath);
 
         Assert.That(activities, Is.Not.Null);
         Assert.That(
@@ -126,10 +126,10 @@ public sealed class ListActivitiesEndpointTests
     [Test]
     public async Task GetListActivities_WhenRepositoryReturnsCanceled_Returns499()
     {
-        using var factory = CreateFactoryWithRepository(new CanceledActivityRepository());
+        using var factory = CreateFactoryWithRepository(new CanceledTeamActivityRepository());
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync(ListActivitiesPath);
+        var response = await client.GetAsync(ListTeamActivitiesPath);
 
         // 499 = klijent je zatvorio zahtev; mapiranje iz Program.cs za
         // neuspešan ListActivitiesResult mora ostati na ovom statusu.
