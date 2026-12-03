@@ -1,8 +1,10 @@
 using Application.Activities;
+using Application.TeamActivities;
 using Application.Courses;
 using Application.Engagements;
 using Application.Enrollments;
 using Application.Interfaces;
+using Application.Materials;
 using Application.Teams;
 using Domain.Courses;
 using Domain.Entities;
@@ -10,9 +12,11 @@ using Domain.Enrollments;
 using Domain.Offerings;
 using Domain.Staff;
 using Infrastructure.Activities;
+using Infrastructure.TeamActivities;
 using Infrastructure.Courses;
 using Infrastructure.Engagements;
 using Infrastructure.Enrollments;
+using Infrastructure.Materials;
 using Infrastructure.Repositories;
 using Infrastructure.Teams;
 using Studium.Domain.Entities;
@@ -60,9 +64,30 @@ public static class DemoData
         });
     }
 
-    public static IActivityRepository CreateActivityRepository()
+    /// <summary>
+    /// Demo angažovanja za proveru prava nad izvođenjem (ST-005) iz ugla aktivnosti:
+    /// demo nastavnik je odgovorni na ERS i nastavnik na OIB izvođenju, a demo asistentkinja
+    /// je asistent na OIB (sa ERS je uklonjena, kao u demo podacima ST-007).
+    /// </summary>
+    // Metoda, a ne statičko polje: DemoTeacherId i DemoAssistantId se inicijalizuju
+    // kasnije u klasi, pa bi polje pročitalo Guid.Empty zbog reda inicijalizacije.
+    private static (Guid UserId, Guid OfferingId)[] DemoStaffAssignments() =>
+    [
+        (DemoTeacherId, DemoActivityOfferings.ErsOfferingId),
+        (DemoTeacherId, DemoActivityOfferings.OibOfferingId),
+        (DemoAssistantId, DemoActivityOfferings.OibOfferingId)
+    ];
+
+    public static IOfferingStaffChecker CreateOfferingStaffChecker() =>
+        new InMemoryOfferingStaffChecker(DemoStaffAssignments());
+
+    /// <summary>Ista demo angažovanja, iz ugla timskih aktivnosti (ST-021).</summary>
+    public static ITeamActivityStaffChecker CreateTeamActivityStaffChecker() =>
+        new InMemoryTeamActivityStaffChecker(DemoStaffAssignments());
+
+    public static ITeamActivityRepository CreateTeamActivityRepository()
     {
-        return new InMemoryActivityRepository();
+        return new InMemoryTeamActivityRepository();
     }
 
     public static IOfferingAccessReader CreateOfferingAccessReader()
