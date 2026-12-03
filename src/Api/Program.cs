@@ -194,6 +194,8 @@ builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>()
 builder.Services.AddScoped<CreateMaterialHandler>();
 // ST-005 još nije integrisan: privremeni adapter bez angažovanja odbija sve (403).
 builder.Services.AddSingleton<IOfferingStaffChecker>(_ => DemoData.CreateOfferingStaffChecker());
+// ST-021: provera osoblja za timske aktivnosti je odvojena od ST-009 materijala.
+builder.Services.AddSingleton<ITeamActivityStaffChecker>(_ => DemoData.CreateTeamActivityStaffChecker());
 
 // ST-009 (US-05): dozvoljeni tipovi i maksimalna veličina priloga iz konfiguracije.
 // Nedostajuća ili neispravna konfiguracija zaustavlja pokretanje umesto da prihvati sve.

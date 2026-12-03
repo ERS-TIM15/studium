@@ -1,4 +1,3 @@
-using Application.Materials;
 using Domain.TeamActivities;
 
 namespace Application.TeamActivities;
@@ -15,12 +14,12 @@ public sealed class CreateTeamActivityHandler
 {
     private readonly ITeamActivityRepository _repository;
     private readonly ITeamActivityContextReader _contextReader;
-    private readonly IOfferingStaffChecker _staffChecker;
+    private readonly ITeamActivityStaffChecker _staffChecker;
 
     public CreateTeamActivityHandler(
         ITeamActivityRepository repository,
         ITeamActivityContextReader contextReader,
-        IOfferingStaffChecker staffChecker)
+        ITeamActivityStaffChecker staffChecker)
     {
         _repository = repository;
         _contextReader = contextReader;
@@ -46,10 +45,32 @@ public sealed class CreateTeamActivityHandler
             };
         }
 
-        if (!await _staffChecker.IsStaffOnOfferingAsync(
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return CreateTeamActivityResult.Canceled();
+        }
+
+        bool isStaff;
+        try
+        {
+            isStaff = await _staffChecker.IsStaffOnOfferingAsync(
                 command.RequestingUserId,
                 lookup.Context!.OfferingId,
-                cancellationToken))
+                cancellationToken);
+        }
+        catch (OperationCanceledException)
+        {
+            return CreateTeamActivityResult.Canceled();
+        }
+
+        // Adapter može da otkazivanje prijavi kao `false`; token je tada i dalje
+        // otkazan, pa se zahtev prijavljuje kao 499, a ne kao 403.
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return CreateTeamActivityResult.Canceled();
+        }
+
+        if (!isStaff)
         {
             return CreateTeamActivityResult.Forbidden();
         }

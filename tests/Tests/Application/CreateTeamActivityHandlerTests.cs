@@ -1,5 +1,4 @@
 using Application.TeamActivities;
-using Application.Materials;
 using Domain.TeamActivities;
 using Moq;
 using NUnit.Framework;
@@ -31,9 +30,9 @@ public sealed class CreateTeamActivityHandlerTests
     private static Mock<ITeamActivityContextReader> ExistingContext() =>
         ContextReaderReturning(TeamActivityContextLookup.Found(new TeamActivityContext(OfferingId)));
 
-    private static Mock<IOfferingStaffChecker> StaffOnTheOffering()
+    private static Mock<ITeamActivityStaffChecker> StaffOnTheOffering()
     {
-        var checker = new Mock<IOfferingStaffChecker>();
+        var checker = new Mock<ITeamActivityStaffChecker>();
         checker.Setup(x => x.IsStaffOnOfferingAsync(
                 It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
@@ -245,7 +244,7 @@ public sealed class CreateTeamActivityHandlerTests
     public async Task HandleAsync_ReturnsForbiddenWhenUserIsNotStaffOnTheOffering()
     {
         var repository = new Mock<ITeamActivityRepository>();
-        var checker = new Mock<IOfferingStaffChecker>();
+        var checker = new Mock<ITeamActivityStaffChecker>();
         checker.Setup(x => x.IsStaffOnOfferingAsync(
                 ActorId, OfferingId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
@@ -258,6 +257,73 @@ public sealed class CreateTeamActivityHandlerTests
             Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Forbidden));
             Assert.That(result.Error, Is.Not.Null.And.Not.Empty);
         });
+        repository.Verify(
+            x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsCanceledWhenRequestIsAlreadyCanceled()
+    {
+        using var source = new CancellationTokenSource();
+        source.Cancel();
+        var repository = new Mock<ITeamActivityRepository>();
+        var handler = new CreateTeamActivityHandler(
+            repository.Object,
+            ExistingContext().Object,
+            StaffOnTheOffering().Object);
+
+        var result = await handler.HandleAsync(Command(), source.Token);
+
+        Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Canceled));
+        repository.Verify(
+            x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsCanceledWhenStaffCheckObservesCancellation()
+    {
+        using var source = new CancellationTokenSource();
+        var checker = new Mock<ITeamActivityStaffChecker>();
+        checker.Setup(x => x.IsStaffOnOfferingAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .Callback(() => source.Cancel())
+            .ReturnsAsync(false);
+        var repository = new Mock<ITeamActivityRepository>();
+        var handler = new CreateTeamActivityHandler(
+            repository.Object,
+            ExistingContext().Object,
+            checker.Object);
+
+        var result = await handler.HandleAsync(Command(), source.Token);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Canceled));
+            Assert.That(result.Status, Is.Not.EqualTo(CreateTeamActivityStatus.Forbidden));
+        });
+        repository.Verify(
+            x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task HandleAsync_ReturnsCanceledWhenStaffCheckerThrows()
+    {
+        var checker = new Mock<ITeamActivityStaffChecker>();
+        checker.Setup(x => x.IsStaffOnOfferingAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new OperationCanceledException());
+        var repository = new Mock<ITeamActivityRepository>();
+        var handler = new CreateTeamActivityHandler(
+            repository.Object,
+            ExistingContext().Object,
+            checker.Object);
+
+        var result = await handler.HandleAsync(Command());
+
+        Assert.That(result.Status, Is.EqualTo(CreateTeamActivityStatus.Canceled));
         repository.Verify(
             x => x.AddAsync(It.IsAny<TeamActivity>(), It.IsAny<CancellationToken>()),
             Times.Never);

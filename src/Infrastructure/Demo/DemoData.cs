@@ -69,13 +69,21 @@ public static class DemoData
     /// demo nastavnik je odgovorni na ERS i nastavnik na OIB izvođenju, a demo asistentkinja
     /// je asistent na OIB (sa ERS je uklonjena, kao u demo podacima ST-007).
     /// </summary>
+    // Metoda, a ne statičko polje: DemoTeacherId i DemoAssistantId se inicijalizuju
+    // kasnije u klasi, pa bi polje pročitalo Guid.Empty zbog reda inicijalizacije.
+    private static (Guid UserId, Guid OfferingId)[] DemoStaffAssignments() =>
+    [
+        (DemoTeacherId, DemoActivityOfferings.ErsOfferingId),
+        (DemoTeacherId, DemoActivityOfferings.OibOfferingId),
+        (DemoAssistantId, DemoActivityOfferings.OibOfferingId)
+    ];
+
     public static IOfferingStaffChecker CreateOfferingStaffChecker() =>
-        new InMemoryOfferingStaffChecker(new[]
-        {
-            (DemoTeacherId, DemoActivityOfferings.ErsOfferingId),
-            (DemoTeacherId, DemoActivityOfferings.OibOfferingId),
-            (DemoAssistantId, DemoActivityOfferings.OibOfferingId)
-        });
+        new InMemoryOfferingStaffChecker(DemoStaffAssignments());
+
+    /// <summary>Ista demo angažovanja, iz ugla timskih aktivnosti (ST-021).</summary>
+    public static ITeamActivityStaffChecker CreateTeamActivityStaffChecker() =>
+        new InMemoryTeamActivityStaffChecker(DemoStaffAssignments());
 
     public static ITeamActivityRepository CreateTeamActivityRepository()
     {
