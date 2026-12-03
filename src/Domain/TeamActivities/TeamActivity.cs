@@ -87,7 +87,7 @@ public sealed class TeamActivity
             activity,
             name.Trim(),
             description ?? string.Empty,
-            startDate));
+            ToDeadline(startDate).UtcDateTime));
     }
 
     // DateTime iz JSON-a bez oznake zone tretiramo kao UTC, da rok ne zavisi od zone servera.
