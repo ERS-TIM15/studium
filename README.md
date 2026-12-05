@@ -31,6 +31,13 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 Model (ST-007 `Activity` + `TeamActivity`), pravila, demo podaci, primeri i ograničenja: **[docs/tim15/st-021-aktivnosti-i-timovi.md](docs/tim15/st-021-aktivnosti-i-timovi.md)**. Dijagrami: [arhitektura](docs/tim15/activity_team_architecture.png) · [DFD](docs/tim15/dfd_st021_st022.png).
 
+### Delimična ST-021: zaključavanje sastava tima
+
+`PATCH /teams/{teamId}/lock` zaključava sastav formiranog tima (`StudentTeam.LockComposition()`): otvoren tim prelazi u `Locked`, ponovni poziv nad zaključanim timom daje `409`, a nepostojeći tim daje `404`. Zaključavanje ne menja ostala svojstva tima (članove, pozivnice, `inviteOnly`). Otključavanje sastava nije predviđeno.
+
+**Ograničenja:** ruta još ne proverava nastavničko ovlašćenje jer projekat nema prijavu korisnika (ST-002); timovi se čuvaju samo u memoriji i gube se pri ponovnom pokretanju. Ovaj tok ne predstavlja završenu implementaciju ST-021 (formiranje timova) niti bilo kog drugog ST zahteva.
+
+
 ### Izvođenja studenta (ST-007, US-7.1 tim 2)
 
 Prijavljeni student dobija listu izvođenja na koja je aktivno upisan (naziv predmeta i akademska godina) preko zaštićenog `GET /api/student/izvodjenja`. ID studenta se uzima isključivo iz sesije (US-7.5), nikad iz zahtjeva. Prekinuto članstvo se ne briše, već dobija status `Terminated` i ne prikazuje se, pa istorija ostaje sačuvana. Isto izvođenje se vraća samo jednom, sortirano po akademskoj godini pa po nazivu. Očekivani neuspjeh se ne prijavljuje izuzetkom ni `null` vrijednošću: slučaj upotrebe vraća `Result` sa kodom (`StudentRequired` → 401, `RequestCancelled` → 499). Kod: `src/Domain/Offerings`, `src/Domain/Enrollments`, `src/Domain/Common`, `src/Application/Enrollments`, `src/Infrastructure/Enrollments`. Testovi: `tests/Tests/Domain/Enrollments`, `tests/Tests/Domain/Common`, `tests/Tests/Application/Enrollments`, `tests/Tests/Infrastructure/Enrollments`, `tests/Tests/Architecture/StudentOfferingsConventionsTests.cs`.
