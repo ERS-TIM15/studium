@@ -237,6 +237,13 @@ builder.Services.AddScoped<GetOwnSubmissionHandler>();
 
 builder.Services.AddScoped<CreateUserHandler>();
 
+
+// ST-022: registracija repozitorijuma i rukovaoca za obrazloženje uz odbijanje zahteva
+builder.Services.AddSingleton<ITopicRequestRepository, InMemoryTopicRequestRepository>();
+builder.Services.AddScoped<RejectTopicRequestHandler>();
+
+
+
 var app = builder.Build();
 
 // US-7.7: početna strana (wwwroot/index.html) i njeni statički fajlovi.
@@ -436,6 +443,34 @@ app.MapHomeEndpoints();
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
 
+
+
+// ST-022: odbijanje zahteva za projektnu temu uz obavezno obrazloženje
+app.MapPost("/api/team-activities/topic-requests/{requestId:guid}/reject", async (
+    Guid requestId,
+    RejectTopicRequestBody body,
+    RejectTopicRequestHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    var command = new RejectTopicRequestCommand(requestId, body.Explanation);
+    var result = await handler.HandleAsync(command, cancellationToken);
+
+    if (!result.IsSuccess)
+    {
+        return Results.BadRequest(new { error = result.Error });
+    }
+
+    return Results.Ok(new
+    {
+        poruka = "Zahtev za projektnu temu je uspešno odbijen uz obrazloženje.",
+        requestId = result.RequestId,
+        rejectionReason = result.RejectionReason
+    });
+});
+
+
+
+
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
 {
@@ -454,6 +489,7 @@ app.Run();
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
 public partial class Program { }
 
+public sealed record RejectTopicRequestBody(string? Explanation);
 file sealed class SessionAssignmentOfferingAccess(IStaffOfferingsReader staffOfferings) : IOfferingAccessReader
 {
     public async Task<bool> IsTeacherOfOfferingAsync(Guid teacherId, Guid offeringId)
