@@ -5,6 +5,7 @@ using Api.Contracts;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.ProjectTopics;
 using Application.Activities;
 using Application.TeamActivities;
 using Application.Courses;
@@ -31,6 +32,7 @@ using Infrastructure.TeamActivities;
 // Iz main (ST-006 i drugi timovi)
 using Application.Interfaces;
 using Application.Materials;
+using Application.ProjectTopics;
 using Application.Services;
 using Application.Teams;
 using Infrastructure.Materials;
@@ -188,6 +190,18 @@ builder.Services.AddScoped<ListTeamActivitiesHandler>();
 // Memorijski adapter mora biti singleton da bi izmene timova preživele između zahteva.
 builder.Services.AddSingleton<ITeamRepository>(_ => DemoData.CreateTeamRepository());
 builder.Services.AddScoped<SetTeamInviteOnlyHandler>();
+
+// ST-022 (podnošenje i odlučivanje o zahtevima za projektnu temu): jedna evidencija
+// u memoriji za podnošenje i prihvatanje/odbijanje (ISP portovi nad istim adapterom).
+builder.Services.AddSingleton<IProjectTopicReader>(_ => DemoData.CreateProjectTopicReader());
+builder.Services.AddSingleton(_ => new Infrastructure.ProjectTopics.InMemoryProjectTopicRequestRepository());
+builder.Services.AddSingleton<IProjectTopicRequestRepository>(
+    sp => sp.GetRequiredService<Infrastructure.ProjectTopics.InMemoryProjectTopicRequestRepository>());
+builder.Services.AddSingleton<IProjectTopicRequestReviewRepository>(
+    sp => sp.GetRequiredService<Infrastructure.ProjectTopics.InMemoryProjectTopicRequestRepository>());
+builder.Services.AddSingleton<IProjectTopicStaffChecker>(_ => DemoData.CreateProjectTopicStaffChecker());
+builder.Services.AddScoped<SubmitProjectTopicRequestHandler>();
+builder.Services.AddScoped<ReviewProjectTopicRequestHandler>();
 
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
@@ -416,6 +430,67 @@ app.MapPut("/teams/{teamId:guid}/invite-only", async (
     };
 }).RequireAuthorization(SessionOnlyPolicy);
 
+// ST-022 (podnošenje zahteva za projektnu temu): predstavnik tima podnosi zahtev
+// za izradu projektne teme u okviru projektne aktivnosti. Identitet dolazi iz sesije (US-7.5).
+app.MapPost("/teams/{teamId:guid}/topic-requests", async (
+    Guid teamId,
+    ClaimsPrincipal user,
+    SubmitProjectTopicRequest request,
+    SubmitProjectTopicRequestHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    if (!user.TryGetSessionUserId(out var studentId))
+    {
+        return Results.Problem(
+            title: "Korisnik nije prijavljen",
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    if (request.ProjectTopicId is null || request.ProjectTopicId == Guid.Empty)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["projectTopicId"] = new[] { "Identifikator projektne teme je obavezan." }
+        });
+    }
+
+    var result = await handler.HandleAsync(
+        new SubmitProjectTopicRequestCommand(teamId, request.ProjectTopicId.Value, studentId),
+        cancellationToken);
+
+    return result.Status switch
+    {
+        SubmitProjectTopicRequestStatus.Submitted => Results.Json(
+            result.Request,
+            statusCode: StatusCodes.Status201Created),
+        SubmitProjectTopicRequestStatus.TeamNotFound => Results.Problem(
+            title: "Tim nije pronađen",
+            detail: result.Error,
+            statusCode: StatusCodes.Status404NotFound),
+        SubmitProjectTopicRequestStatus.TopicNotFound => Results.Problem(
+            title: "Projektna tema nije pronađena",
+            detail: result.Error,
+            statusCode: StatusCodes.Status404NotFound),
+        SubmitProjectTopicRequestStatus.Forbidden => Results.Problem(
+            title: "Nedovoljno ovlašćenje",
+            detail: result.Error,
+            statusCode: StatusCodes.Status403Forbidden),
+        SubmitProjectTopicRequestStatus.InvalidRequest => Results.ValidationProblem(
+            new Dictionary<string, string[]>
+            {
+                ["topicRequest"] = new[] { result.Error ?? "Nevažeći podaci zahteva." }
+            }),
+        SubmitProjectTopicRequestStatus.TopicActivityMismatch or
+        SubmitProjectTopicRequestStatus.DuplicatePendingRequest or
+        SubmitProjectTopicRequestStatus.TeamAlreadyHasApprovedTopic => Results.Problem(
+            title: "Zahtev za projektnu temu ne može biti podnet",
+            detail: result.Error,
+            statusCode: StatusCodes.Status409Conflict),
+        SubmitProjectTopicRequestStatus.Canceled => Results.StatusCode(StatusCodes.Status499ClientClosedRequest),
+        _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+    };
+}).RequireAuthorization(SessionOnlyPolicy);
+
 app.MapGet("/courses/{id:guid}", async (
     Guid id,
     GetCourseHandler handler,
@@ -435,6 +510,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-022: prihvatanje i odbijanje zahteva timova za projektnu temu.
+app.MapProjectTopicRequestReviewEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))
