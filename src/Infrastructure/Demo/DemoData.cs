@@ -68,6 +68,17 @@ public static class DemoData
     public static IProjectTopicRequestRepository CreateProjectTopicRequestRepository() =>
         new InMemoryProjectTopicRequestRepository();
 
+    /// <summary>
+    /// Demo angažovanja za proveru nastavnika nad izvođenjem tima prilikom prihvatanja/odbijanja
+    /// zahteva za projektnu temu (ST-022). Uključuje i demo izvođenje na kom je registrovan DemoTeam.
+    /// </summary>
+    public static IProjectTopicStaffChecker CreateProjectTopicStaffChecker() =>
+        new InMemoryProjectTopicStaffChecker(
+        [
+            ..DemoStaffAssignments(),
+            (DemoTeacherId, Guid.Parse("33333333-3333-3333-3333-333333333333"))
+        ]);
+
     public static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid OibId = Guid.Parse("22222222-2222-2222-2222-222222222222");
 

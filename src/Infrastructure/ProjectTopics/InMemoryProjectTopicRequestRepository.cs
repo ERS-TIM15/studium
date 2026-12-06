@@ -7,7 +7,8 @@ namespace Infrastructure.ProjectTopics;
 /// Memorijski adapter za zahteve projektnih tema (ST-022).
 /// Čuva i vraća kopije entiteta i obezbeđuje atomičnost provere i upisa.
 /// </summary>
-public sealed class InMemoryProjectTopicRequestRepository : IProjectTopicRequestRepository
+public sealed class InMemoryProjectTopicRequestRepository
+    : IProjectTopicRequestRepository, IProjectTopicRequestReviewRepository
 {
     private readonly object _gate = new();
     private readonly Dictionary<Guid, ProjectTopicRequest> _requests = new();
@@ -80,6 +81,62 @@ public sealed class InMemoryProjectTopicRequestRepository : IProjectTopicRequest
 
             _requests[request.Id] = request.Copy();
             return Task.FromResult(ProjectTopicRequestAddResult.Added());
+        }
+    }
+
+    public Task<ProjectTopicRequest?> GetByIdAsync(
+        Guid requestId,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult<ProjectTopicRequest?>(null);
+        }
+
+        lock (_gate)
+        {
+            return Task.FromResult(
+                _requests.TryGetValue(requestId, out var request)
+                    ? request.Copy()
+                    : null);
+        }
+    }
+
+    public Task<ProjectTopicRequestUpdateResult> UpdateAsync(
+        ProjectTopicRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (cancellationToken.IsCancellationRequested)
+        {
+            return Task.FromResult(ProjectTopicRequestUpdateResult.Canceled());
+        }
+
+        lock (_gate)
+        {
+            if (!_requests.TryGetValue(request.Id, out var current))
+            {
+                return Task.FromResult(ProjectTopicRequestUpdateResult.NotFound());
+            }
+
+            if (current.Version != request.Version)
+            {
+                return Task.FromResult(ProjectTopicRequestUpdateResult.Conflict());
+            }
+
+            if (request.Status == ProjectTopicRequestStatus.Approved &&
+                _requests.Values.Any(existing =>
+                    existing.Id != request.Id &&
+                    existing.TeamId == request.TeamId &&
+                    existing.Status == ProjectTopicRequestStatus.Approved))
+            {
+                return Task.FromResult(ProjectTopicRequestUpdateResult.TeamAlreadyHasApprovedTopic());
+            }
+
+            var snapshot = request.Copy();
+            snapshot.MarkStored(current.Version + 1);
+            _requests[request.Id] = snapshot;
+
+            return Task.FromResult(ProjectTopicRequestUpdateResult.Updated());
         }
     }
 }

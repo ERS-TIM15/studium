@@ -1,3 +1,5 @@
+using Domain.Common;
+
 namespace Domain.ProjectTopics;
 
 /// <summary>
@@ -23,6 +25,17 @@ public sealed class ProjectTopicRequest
 
     public DateTimeOffset SubmittedAtUtc { get; private set; }
 
+    public Guid? ReviewedByTeacherId { get; private set; }
+
+    public DateTimeOffset? ReviewedAtUtc { get; private set; }
+
+    public string? RejectionReason { get; private set; }
+
+    /// <summary>
+    /// Verzija zapisa za optimističko zaključavanje u adapterima.
+    /// </summary>
+    public int Version { get; private set; }
+
     /// <summary>
     /// Nezavisna kopija zahteva za potrebe memorijskih adaptera.
     /// </summary>
@@ -33,8 +46,49 @@ public sealed class ProjectTopicRequest
         ProjectTopicId = ProjectTopicId,
         RequestedByStudentId = RequestedByStudentId,
         Status = Status,
-        SubmittedAtUtc = SubmittedAtUtc
+        SubmittedAtUtc = SubmittedAtUtc,
+        ReviewedByTeacherId = ReviewedByTeacherId,
+        ReviewedAtUtc = ReviewedAtUtc,
+        RejectionReason = RejectionReason,
+        Version = Version
     };
+
+    /// <summary>
+    /// Postavlja verziju pri upisu u skladište; poziva je isključivo adapter.
+    /// </summary>
+    public void MarkStored(int version) => Version = version;
+
+    public Result Approve(Guid teacherId, DateTimeOffset reviewedAtUtc) =>
+        TryReview(teacherId, reviewedAtUtc, ProjectTopicRequestStatus.Approved, reason: null);
+
+    public Result Reject(Guid teacherId, DateTimeOffset reviewedAtUtc, string? reason = null) =>
+        TryReview(teacherId, reviewedAtUtc, ProjectTopicRequestStatus.Rejected, reason);
+
+    private Result TryReview(
+        Guid teacherId,
+        DateTimeOffset reviewedAtUtc,
+        ProjectTopicRequestStatus nextStatus,
+        string? reason)
+    {
+        if (teacherId == Guid.Empty)
+        {
+            return Result.Failure("Identifikator nastavnika mora biti zadat.");
+        }
+
+        if (Status != ProjectTopicRequestStatus.Pending)
+        {
+            return Result.Failure("Odluka je već doneta ili zahtev više nije na čekanju.");
+        }
+
+        Status = nextStatus;
+        ReviewedByTeacherId = teacherId;
+        ReviewedAtUtc = reviewedAtUtc.ToUniversalTime();
+        RejectionReason = nextStatus == ProjectTopicRequestStatus.Rejected && !string.IsNullOrWhiteSpace(reason)
+            ? reason.Trim()
+            : null;
+
+        return Result.Success();
+    }
 
     /// <summary>
     /// Kreira novi zahtev u početnom stanju <see cref="ProjectTopicRequestStatus.Pending"/> ("Na čekanju").

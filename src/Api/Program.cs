@@ -5,6 +5,7 @@ using Api.Contracts;
 using Api.Home;
 using Api.Identity;
 using Api.Materials;
+using Api.ProjectTopics;
 using Application.Activities;
 using Application.TeamActivities;
 using Application.Courses;
@@ -190,11 +191,17 @@ builder.Services.AddScoped<ListTeamActivitiesHandler>();
 builder.Services.AddSingleton<ITeamRepository>(_ => DemoData.CreateTeamRepository());
 builder.Services.AddScoped<SetTeamInviteOnlyHandler>();
 
-// ST-022 (podnošenje zahteva za projektnu temu): memorijski adapteri dok modul za kreiranje tema
-// i trajno skladište ne budu integrisani.
+// ST-022 (podnošenje i odlučivanje o zahtevima za projektnu temu): jedna evidencija
+// u memoriji za podnošenje i prihvatanje/odbijanje (ISP portovi nad istim adapterom).
 builder.Services.AddSingleton<IProjectTopicReader>(_ => DemoData.CreateProjectTopicReader());
-builder.Services.AddSingleton<IProjectTopicRequestRepository>(_ => DemoData.CreateProjectTopicRequestRepository());
+builder.Services.AddSingleton(_ => new Infrastructure.ProjectTopics.InMemoryProjectTopicRequestRepository());
+builder.Services.AddSingleton<IProjectTopicRequestRepository>(
+    sp => sp.GetRequiredService<Infrastructure.ProjectTopics.InMemoryProjectTopicRequestRepository>());
+builder.Services.AddSingleton<IProjectTopicRequestReviewRepository>(
+    sp => sp.GetRequiredService<Infrastructure.ProjectTopics.InMemoryProjectTopicRequestRepository>());
+builder.Services.AddSingleton<IProjectTopicStaffChecker>(_ => DemoData.CreateProjectTopicStaffChecker());
 builder.Services.AddScoped<SubmitProjectTopicRequestHandler>();
+builder.Services.AddScoped<ReviewProjectTopicRequestHandler>();
 
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
@@ -503,6 +510,9 @@ app.MapHomeEndpoints();
 
 // ST-009: endpointi za nastavne materijale i priloge (src/Api/Materials/MaterialEndpoints.cs).
 app.MapMaterialEndpoints();
+
+// ST-022: prihvatanje i odbijanje zahteva timova za projektnu temu.
+app.MapProjectTopicRequestReviewEndpoints();
 
 if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
     app.Configuration.GetValue<bool>("DemoSubmissions"))

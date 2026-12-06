@@ -122,4 +122,66 @@ public sealed class InMemoryProjectTopicRequestRepositoryTests
             Assert.That(results.Count(r => r.Status == ProjectTopicRequestAddStatus.DuplicatePendingRequest), Is.EqualTo(9));
         });
     }
+
+    [Test]
+    public async Task UpdateAsync_PersistsDecisionAndRejectsStaleVersion()
+    {
+        var request = ProjectTopicRequest.TryCreate(TeamId, TopicId, StudentId, Now).Request!;
+        var repository = new InMemoryProjectTopicRequestRepository(new[] { request });
+        var firstRead = await repository.GetByIdAsync(request.Id);
+        var staleRead = await repository.GetByIdAsync(request.Id);
+
+        firstRead!.Approve(Guid.NewGuid(), Now.AddMinutes(5));
+        var firstUpdate = await repository.UpdateAsync(firstRead);
+
+        staleRead!.Reject(Guid.NewGuid(), Now.AddMinutes(6), "Zastarelo");
+        var staleUpdate = await repository.UpdateAsync(staleRead);
+
+        var stored = await repository.GetByIdAsync(request.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstUpdate.Status, Is.EqualTo(ProjectTopicRequestUpdateStatus.Updated));
+            Assert.That(staleUpdate.Status, Is.EqualTo(ProjectTopicRequestUpdateStatus.Conflict));
+            Assert.That(stored!.Status, Is.EqualTo(ProjectTopicRequestStatus.Approved));
+        });
+    }
+
+    [Test]
+    public async Task UpdateAsync_RejectsSecondApprovalForSameTeam()
+    {
+        var first = ProjectTopicRequest.TryCreate(TeamId, TopicId, StudentId, Now).Request!;
+        var second = ProjectTopicRequest.TryCreate(TeamId, Guid.NewGuid(), StudentId, Now.AddMinutes(1)).Request!;
+        var repository = new InMemoryProjectTopicRequestRepository(new[] { first, second });
+
+        var loadedFirst = await repository.GetByIdAsync(first.Id);
+        var loadedSecond = await repository.GetByIdAsync(second.Id);
+
+        loadedFirst!.Approve(Guid.NewGuid(), Now.AddMinutes(5));
+        var firstResult = await repository.UpdateAsync(loadedFirst);
+
+        loadedSecond!.Approve(Guid.NewGuid(), Now.AddMinutes(6));
+        var secondResult = await repository.UpdateAsync(loadedSecond);
+
+        var storedSecond = await repository.GetByIdAsync(second.Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(firstResult.Status, Is.EqualTo(ProjectTopicRequestUpdateStatus.Updated));
+            Assert.That(secondResult.Status, Is.EqualTo(ProjectTopicRequestUpdateStatus.TeamAlreadyHasApprovedTopic));
+            Assert.That(storedSecond!.Status, Is.EqualTo(ProjectTopicRequestStatus.Pending));
+        });
+    }
+
+    [Test]
+    public async Task UpdateAsync_UnknownRequest_ReturnsNotFound()
+    {
+        var repository = new InMemoryProjectTopicRequestRepository();
+        var request = ProjectTopicRequest.TryCreate(TeamId, TopicId, StudentId, Now).Request!;
+        request.Approve(Guid.NewGuid(), Now.AddMinutes(1));
+
+        var result = await repository.UpdateAsync(request);
+
+        Assert.That(result.Status, Is.EqualTo(ProjectTopicRequestUpdateStatus.NotFound));
+    }
 }
