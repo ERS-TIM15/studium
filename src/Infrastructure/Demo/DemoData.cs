@@ -5,6 +5,7 @@ using Application.Engagements;
 using Application.Enrollments;
 using Application.Interfaces;
 using Application.Materials;
+using Application.ProjectTopics;
 using Application.Teams;
 using Domain.Courses;
 using Domain.Entities;
@@ -17,6 +18,7 @@ using Infrastructure.Courses;
 using Infrastructure.Engagements;
 using Infrastructure.Enrollments;
 using Infrastructure.Materials;
+using Infrastructure.ProjectTopics;
 using Infrastructure.Repositories;
 using Infrastructure.Teams;
 using Studium.Domain.Entities;
@@ -29,9 +31,12 @@ namespace Infrastructure.Demo;
 
 public static class DemoData
 {
-    // Sintetički identifikatori demo tima (ST-021). Nisu stvarni podaci.
+    // Sintetički identifikatori demo tima (ST-021) i demo projektnih tema (ST-022). Nisu stvarni podaci.
     public static readonly Guid DemoTeamId = Guid.Parse("66666666-6666-6666-6666-666666666666");
     public static readonly Guid DemoTeamRepresentativeId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    public static readonly Guid DemoProjectActivityId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+    public static readonly Guid DemoProjectTopicId = Guid.Parse("77777777-7777-7777-7777-777777777777");
+    public static readonly Guid DemoOtherActivityTopicId = Guid.Parse("77777777-7777-7777-7777-777777777778");
 
     /// <summary>
     /// Jedan demo tim, jer kreiranje tima još nema slučaj upotrebe niti endpoint.
@@ -40,7 +45,7 @@ public static class DemoData
     {
         var team = StudentTeam.TryCreate(
             courseOfferingId: Guid.Parse("33333333-3333-3333-3333-333333333333"),
-            projectActivityId: Guid.Parse("44444444-4444-4444-4444-444444444444"),
+            projectActivityId: DemoProjectActivityId,
             name: "Demo tim",
             creatorStudentId: DemoTeamRepresentativeId,
             minSize: 4,
@@ -49,6 +54,19 @@ public static class DemoData
 
         return new InMemoryTeamRepository(new[] { team });
     }
+
+    /// <summary>
+    /// Demo projektne teme (ST-022) dok modul za kreiranje tema ne bude integrisan.
+    /// </summary>
+    public static IProjectTopicReader CreateProjectTopicReader() =>
+        new InMemoryProjectTopicReader(new[]
+        {
+            new ProjectTopicSummary(DemoProjectTopicId, DemoProjectActivityId),
+            new ProjectTopicSummary(DemoOtherActivityTopicId, Guid.Parse("88888888-8888-8888-8888-888888888888"))
+        });
+
+    public static IProjectTopicRequestRepository CreateProjectTopicRequestRepository() =>
+        new InMemoryProjectTopicRequestRepository();
 
     public static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid OibId = Guid.Parse("22222222-2222-2222-2222-222222222222");
