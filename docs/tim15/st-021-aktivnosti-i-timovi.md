@@ -55,6 +55,18 @@ Timske aktivnosti se čuvaju samo u memoriji procesa preko porta `ITeamActivityR
 
 Memorijski adapter čuva i vraća snimke tima, pa izmene nad pročitanim objektom ne menjaju sačuvano stanje. Ako je tim izmenjen između čitanja i upisa, vraća se `409` umesto prepisivanja tuđe izmene.
 
+### Nastavnik uređuje članstvo tima
+
+`POST /teams/{teamId}/members` sa telom `{ "studentId": "..." }` dodaje studenta u tim, a `DELETE /teams/{teamId}/members/{studentId}` ga uklanja. Uspeh vraća `200` sa `{ teamId, memberStudentIds }`. Premeštanje studenta između timova radi se uklanjanjem iz jednog i dodavanjem u drugi tim.
+
+- Izmenu sme samo **nastavno osoblje izvođenja** kome tim pripada (`ITeamActivityStaffChecker`), inače `403`; bez sesije `401`; nepoznat tim `404`; izostavljen `studentId` `400`.
+- Dodavanje se odbija (`409`, razlog u `detail`) ako student nije upisan na izvođenje, već je član tima, već je član drugog tima iste projektne aktivnosti ili je tim popunjen (`MaxSize`).
+- Uklanjanje se odbija (`409`) ako student nije član ili je predstavnik tima. Uklanjanje je dozvoljeno i ispod `MinSize`, da bi nastavnik mogao da premešta studente.
+- Zaključan sastav ne sprečava nastavnika; zaključavanje ograničava studente.
+- Ako je dodati student imao poziv na čekanju, poziv se uklanja.
+
+Upis studenta proverava **privremeni** port `ITeamEnrollmentChecker` (memorijski adapter `InMemoryTeamEnrollmentChecker`) dok se ne integriše ST-006. Demo tim pripada ERS izvođenju 2026/27, na kome je demo nastavnik angažovan; na isto izvođenje su upisani predstavnik i tri demo kandidata (`77777777-0000-0000-0000-00000000000{1,2,3}`).
+
 ### Ograničenja
 
 Prijava korisnika još nema svoj tok (ST-002) — sesije se u Development okruženju zadaju pri pokretanju i ispisuju u log. Timovi se čuvaju u memoriji, a postoji jedan demo tim (`66666666-…`, predstavnik `55555555-…`). Pristupanje timu, slanje i prihvatanje poziva još nisu implementirani; pravilo je spremno u `StudentTeam.AllowsJoinBy` za taj slučaj upotrebe.
@@ -64,5 +76,6 @@ Prijava korisnika još nema svoj tok (ST-002) — sesije se u Development okruž
 - **ST-004** — izvođenja predmeta i akademske godine (zamenjuju `DemoActivityOfferings`)
 - **ST-005** — nastavno osoblje izvođenja (zamenjuje `InMemoryOfferingStaffChecker`)
 - **ST-002** — prijava korisnika (zamenjuje demo sesije)
+- **ST-006** — upis studenata (zamenjuje `InMemoryTeamEnrollmentChecker`)
 - **ST-007** — evidencija aktivnosti i pravilo otvorene aktivnosti (čiji se `Activity` koristi kao kanonski zapis)
 - **ST-022** — projektne teme (nije implementirano)

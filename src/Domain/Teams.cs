@@ -144,6 +144,48 @@ public class StudentTeam
     public bool AllowsJoinBy(Guid studentId) =>
         !IsInviteOnly || _pendingInvitationStudentIds.Contains(studentId);
 
+    /// <summary>
+    /// Tim je popunjen kada broj članova dostigne najveću dozvoljenu veličinu.
+    /// </summary>
+    public bool IsFull => _memberStudentIds.Count >= MaxSize;
+
+    /// <summary>
+    /// Nastavnik dodaje studenta u tim (ST-021: nastavnik uređuje članstvo). Ako je student
+    /// imao poziv na čekanju, poziv se uklanja jer je student sada član. Vraća <c>false</c>
+    /// bez izmene stanja za prazan identifikator, postojećeg člana i popunjen tim.
+    /// Zaključan sastav ne sprečava izmenu, jer zaključavanje ograničava studente, a ne
+    /// nastavnika. Ovlašćenje, članstvo u izvođenju i jedan tim po aktivnosti proverava
+    /// slučaj upotrebe.
+    /// </summary>
+    public bool AddMember(Guid studentId)
+    {
+        if (studentId == Guid.Empty || IsMember(studentId) || IsFull)
+        {
+            return false;
+        }
+
+        _pendingInvitationStudentIds.Remove(studentId);
+        _memberStudentIds.Add(studentId);
+        return true;
+    }
+
+    /// <summary>
+    /// Nastavnik uklanja studenta iz tima. Vraća <c>false</c> bez izmene stanja ako student
+    /// nije član ili je predstavnik tima, jer tim uvek mora imati predstavnika. Uklanjanje
+    /// je dozvoljeno i kada tim padne ispod najmanje veličine, da bi nastavnik mogao da
+    /// premešta studente između timova.
+    /// </summary>
+    public bool RemoveMember(Guid studentId)
+    {
+        if (!IsMember(studentId) || IsRepresentative(studentId))
+        {
+            return false;
+        }
+
+        _memberStudentIds.Remove(studentId);
+        return true;
+    }
+
     public static TeamCreation TryCreate(
         Guid courseOfferingId,
         Guid projectActivityId,

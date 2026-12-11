@@ -34,12 +34,24 @@ public static class DemoData
     public static readonly Guid DemoTeamRepresentativeId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
     /// <summary>
-    /// Jedan demo tim, jer kreiranje tima još nema slučaj upotrebe niti endpoint.
+    /// Sintetički studenti upisani na izvođenje demo tima, koje nastavnik može da doda u tim.
+    /// </summary>
+    public static readonly Guid[] DemoTeamCandidateStudentIds =
+    {
+        Guid.Parse("77777777-0000-0000-0000-000000000001"),
+        Guid.Parse("77777777-0000-0000-0000-000000000002"),
+        Guid.Parse("77777777-0000-0000-0000-000000000003")
+    };
+
+    /// <summary>
+    /// Jedan demo tim, jer kreiranje tima još nema slučaj upotrebe niti endpoint. Pripada
+    /// demo izvođenju ERS, na kome je demo nastavnik angažovan, pa nastavnik može da uređuje
+    /// njegovo članstvo.
     /// </summary>
     public static ITeamRepository CreateTeamRepository()
     {
         var team = StudentTeam.TryCreate(
-            courseOfferingId: Guid.Parse("33333333-3333-3333-3333-333333333333"),
+            courseOfferingId: DemoActivityOfferings.ErsOfferingId,
             projectActivityId: Guid.Parse("44444444-4444-4444-4444-444444444444"),
             name: "Demo tim",
             creatorStudentId: DemoTeamRepresentativeId,
@@ -49,6 +61,15 @@ public static class DemoData
 
         return new InMemoryTeamRepository(new[] { team });
     }
+
+    /// <summary>
+    /// PRIVREMENO do integracije ST-006: upisi na izvođenje demo tima (predstavnik i kandidati).
+    /// </summary>
+    public static ITeamEnrollmentChecker CreateTeamEnrollmentChecker() =>
+        new InMemoryTeamEnrollmentChecker(
+            DemoTeamCandidateStudentIds
+                .Append(DemoTeamRepresentativeId)
+                .Select(studentId => (studentId, DemoActivityOfferings.ErsOfferingId)));
 
     public static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     public static readonly Guid OibId = Guid.Parse("22222222-2222-2222-2222-222222222222");
