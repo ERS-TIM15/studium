@@ -27,7 +27,7 @@ Priloženi **demo katalog predmeta** prikazuje tok `API/ConsoleUi → Applicatio
 
 ### Delimična ST-021: aktivnosti izvođenja i timovi (tim 15)
 
-`POST /Course/{contextSlug}/CreateTeamActivity` dodaje timsku aktivnost izvođenju, a `GET /ListTeamActivities` vraća sve aktivnosti. Obe rute zahtevaju sesiju, a kreiranje sme samo nastavno osoblje izvođenja. `PUT /teams/{teamId}/invite-only` zatvara tim samo za pozvane studente.
+`POST /Course/{contextSlug}/CreateTeamActivity` dodaje timsku aktivnost izvođenju, a `GET /ListTeamActivities` vraća sve aktivnosti. Obe rute zahtevaju sesiju, a kreiranje sme samo nastavno osoblje izvođenja. `PUT /teams/{teamId}/invite-only` zatvara tim samo za pozvane studente. Nastavno osoblje izvođenja dodaje i uklanja članove tima preko `POST /teams/{teamId}/members` i `DELETE /teams/{teamId}/members/{studentId}`.
 
 Model (ST-007 `Activity` + `TeamActivity`), pravila, demo podaci, primeri i ograničenja: **[docs/tim15/st-021-aktivnosti-i-timovi.md](docs/tim15/st-021-aktivnosti-i-timovi.md)**. Dijagrami: [arhitektura](docs/tim15/activity_team_architecture.png) · [DFD](docs/tim15/dfd_st021_st022.png).
 
