@@ -27,6 +27,20 @@ public sealed class InMemoryTeamRepository : ITeamRepository
             _teams.TryGetValue(teamId, out var team) ? team.Copy() : null);
     }
 
+    public Task<IReadOnlyList<StudentTeam>> GetByProjectActivityAsync(
+        Guid projectActivityId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<StudentTeam> teams = _teams.Values
+            .Where(team => team.ProjectActivityId == projectActivityId)
+            .Select(team => team.Copy())
+            .ToList();
+
+        return Task.FromResult(teams);
+    }
+
     public Task<TeamUpdateResult> UpdateAsync(
         StudentTeam team,
         CancellationToken cancellationToken = default)

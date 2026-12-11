@@ -325,6 +325,132 @@ public sealed class TeamTests
         Assert.That(team.Id, Is.EqualTo(teamId));
     }
 
+    [Test]
+    public void AddMember_AddsStudent()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 2, 5).Team!;
+        var student = Guid.NewGuid();
+
+        var added = team.AddMember(student);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added, Is.True);
+            Assert.That(team.MemberStudentIds, Is.EqualTo(new[] { Creator, student }));
+        });
+    }
+
+    [Test]
+    public void AddMember_RemovesPendingInvitationOfAddedStudent()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 2, 5).Team!;
+        var student = Guid.NewGuid();
+        team.InviteStudent(student);
+
+        team.AddMember(student);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(team.IsMember(student), Is.True);
+            Assert.That(team.PendingInvitationStudentIds, Is.Empty);
+        });
+    }
+
+    [Test]
+    public void AddMember_RejectsExistingMemberWithoutChange()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 2, 5).Team!;
+
+        var added = team.AddMember(Creator);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(added, Is.False);
+            Assert.That(team.MemberStudentIds, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public void AddMember_RejectsEmptyStudentId()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 2, 5).Team!;
+
+        Assert.That(team.AddMember(Guid.Empty), Is.False);
+    }
+
+    [Test]
+    public void AddMember_FillsTeamUpToMaxSizeAndRejectsTheNextStudent()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 1, 3).Team!;
+
+        var second = team.AddMember(Guid.NewGuid());
+        var third = team.AddMember(Guid.NewGuid());
+        var fourth = team.AddMember(Guid.NewGuid());
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(second, Is.True);
+            Assert.That(third, Is.True);
+            Assert.That(team.IsFull, Is.True);
+            Assert.That(fourth, Is.False);
+            Assert.That(team.MemberStudentIds, Has.Count.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public void RemoveMember_RemovesStudent()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 1, 5).Team!;
+        var student = Guid.NewGuid();
+        team.AddMember(student);
+
+        var removed = team.RemoveMember(student);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.True);
+            Assert.That(team.MemberStudentIds, Is.EqualTo(new[] { Creator }));
+        });
+    }
+
+    [Test]
+    public void RemoveMember_AllowsDroppingBelowMinSize()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 2, 5).Team!;
+        var student = Guid.NewGuid();
+        team.AddMember(student);
+
+        var removed = team.RemoveMember(student);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.True);
+            Assert.That(team.MemberStudentIds, Has.Count.LessThan(team.MinSize));
+        });
+    }
+
+    [Test]
+    public void RemoveMember_RejectsStudentWhoIsNotMember()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 1, 5).Team!;
+
+        Assert.That(team.RemoveMember(Guid.NewGuid()), Is.False);
+    }
+
+    [Test]
+    public void RemoveMember_RejectsRepresentativeWithoutChange()
+    {
+        var team = StudentTeam.TryCreate(Offering, Activity, "Tim A", Creator, 1, 5).Team!;
+
+        var removed = team.RemoveMember(Creator);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(removed, Is.False);
+            Assert.That(team.IsMember(Creator), Is.True);
+        });
+    }
+
     private static void AssertFailure(TeamCreation creation)
     {
         Assert.Multiple(() =>

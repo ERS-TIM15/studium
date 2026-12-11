@@ -118,6 +118,36 @@ public sealed class InMemoryTeamRepositoryTests
         Assert.That(result.Status, Is.EqualTo(TeamUpdateStatus.TeamNotFound));
     }
 
+    [Test]
+    public async Task GetByProjectActivityAsync_ReturnsOnlyTeamsOfThatActivityAsSnapshots()
+    {
+        var activity = Guid.NewGuid();
+        var first = StudentTeam.TryCreate(Guid.NewGuid(), activity, "Tim A", Guid.NewGuid(), 1, 5).Team!;
+        var second = StudentTeam.TryCreate(Guid.NewGuid(), activity, "Tim B", Guid.NewGuid(), 1, 5).Team!;
+        var otherActivity = CreateTeam();
+        var repository = new InMemoryTeamRepository(new[] { first, second, otherActivity });
+
+        var teams = await repository.GetByProjectActivityAsync(activity);
+        teams[0].AddMember(Guid.NewGuid());
+        var stored = await repository.GetByIdAsync(teams[0].Id);
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(teams.Select(team => team.Id), Is.EquivalentTo(new[] { first.Id, second.Id }));
+            Assert.That(stored!.MemberStudentIds, Has.Count.EqualTo(1));
+        });
+    }
+
+    [Test]
+    public async Task GetByProjectActivityAsync_ReturnsEmptyListForActivityWithoutTeams()
+    {
+        var repository = new InMemoryTeamRepository(new[] { CreateTeam() });
+
+        var teams = await repository.GetByProjectActivityAsync(Guid.NewGuid());
+
+        Assert.That(teams, Is.Empty);
+    }
+
     private static StudentTeam CreateTeam(Guid? teamId = null) =>
         StudentTeam.TryCreate(Guid.NewGuid(), Guid.NewGuid(), "Tim A", Guid.NewGuid(), 2, 5, teamId).Team!;
 }

@@ -188,6 +188,10 @@ builder.Services.AddScoped<ListTeamActivitiesHandler>();
 // Memorijski adapter mora biti singleton da bi izmene timova preživele između zahteva.
 builder.Services.AddSingleton<ITeamRepository>(_ => DemoData.CreateTeamRepository());
 builder.Services.AddScoped<SetTeamInviteOnlyHandler>();
+// ST-021 (nastavnik uređuje članstvo). Provera upisa je PRIVREMENA do integracije ST-006.
+builder.Services.AddSingleton<ITeamEnrollmentChecker>(_ => DemoData.CreateTeamEnrollmentChecker());
+builder.Services.AddScoped<AddTeamMemberHandler>();
+builder.Services.AddScoped<RemoveTeamMemberHandler>();
 
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
@@ -416,6 +420,58 @@ app.MapPut("/teams/{teamId:guid}/invite-only", async (
     };
 }).RequireAuthorization(SessionOnlyPolicy);
 
+// ST-021 (nastavnik uređuje članstvo): nastavno osoblje izvođenja dodaje studenta u tim.
+app.MapPost("/teams/{teamId:guid}/members", async (
+    Guid teamId,
+    ClaimsPrincipal user,
+    AddTeamMemberRequest request,
+    AddTeamMemberHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    if (!user.TryGetSessionUserId(out var userId))
+    {
+        return Results.Problem(
+            title: "Korisnik nije prijavljen",
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    if (request.StudentId is null || request.StudentId == Guid.Empty)
+    {
+        return Results.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["studentId"] = new[] { "Vrednost studentId je obavezna." }
+        });
+    }
+
+    var result = await handler.HandleAsync(
+        new AddTeamMemberCommand(teamId, userId, request.StudentId.Value),
+        cancellationToken);
+
+    return ToTeamMembershipResponse(teamId, result);
+}).RequireAuthorization(SessionOnlyPolicy);
+
+// ST-021 (nastavnik uređuje članstvo): nastavno osoblje izvođenja uklanja studenta iz tima.
+app.MapDelete("/teams/{teamId:guid}/members/{studentId:guid}", async (
+    Guid teamId,
+    Guid studentId,
+    ClaimsPrincipal user,
+    RemoveTeamMemberHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    if (!user.TryGetSessionUserId(out var userId))
+    {
+        return Results.Problem(
+            title: "Korisnik nije prijavljen",
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var result = await handler.HandleAsync(
+        new RemoveTeamMemberCommand(teamId, userId, studentId),
+        cancellationToken);
+
+    return ToTeamMembershipResponse(teamId, result);
+}).RequireAuthorization(SessionOnlyPolicy);
+
 app.MapGet("/courses/{id:guid}", async (
     Guid id,
     GetCourseHandler handler,
@@ -449,6 +505,30 @@ if (DemoAuthHandler.IsAllowedEnvironment(app.Environment) &&
 }
 
 app.Run();
+
+// ST-021: zajedničko mapiranje ishoda izmene članstva tima na HTTP odgovor.
+static IResult ToTeamMembershipResponse(Guid teamId, TeamMembershipResult result) =>
+    result.Status switch
+    {
+        TeamMembershipStatus.Updated => Results.Ok(new { teamId, memberStudentIds = result.MemberStudentIds }),
+        TeamMembershipStatus.TeamNotFound => Results.Problem(
+            title: "Tim nije pronađen",
+            detail: result.Error,
+            statusCode: StatusCodes.Status404NotFound),
+        TeamMembershipStatus.Forbidden => Results.Problem(
+            title: "Nedovoljno ovlašćenje",
+            detail: result.Error,
+            statusCode: StatusCodes.Status403Forbidden),
+        TeamMembershipStatus.Rejected => Results.Problem(
+            title: "Izmena članstva nije dozvoljena",
+            detail: result.Error,
+            statusCode: StatusCodes.Status409Conflict),
+        TeamMembershipStatus.Conflict => Results.Problem(
+            title: "Tim je u međuvremenu izmenjen",
+            detail: result.Error,
+            statusCode: StatusCodes.Status409Conflict),
+        _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+    };
 
 
 // US-7.5: omogućava HTTP testove preko WebApplicationFactory<Program>.
