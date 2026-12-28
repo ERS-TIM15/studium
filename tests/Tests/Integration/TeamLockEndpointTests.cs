@@ -66,14 +66,25 @@ public sealed class TeamLockEndpointTests
     }
 
     [Test]
-    public async Task PatchLock_KeepsInviteOnlySetting()
+    public async Task PatchLock_PreservesMembersInvitationsAndInviteOnlySetting()
     {
         using var factory = new WebApplicationFactory<Program>();
         using var client = factory.CreateClient();
 
         var repository = GetRepository(factory);
         var team = (await repository.GetByIdAsync(DemoData.DemoTeamId))!;
+        var pendingInvitations = new[]
+        {
+            Guid.Parse("77777777-7777-7777-7777-777777777777"),
+            Guid.Parse("88888888-8888-8888-8888-888888888888")
+        };
+        foreach (var studentId in pendingInvitations)
+        {
+            Assert.That(team.InviteStudent(studentId), Is.True);
+        }
         team.SetInviteOnly(true);
+        var membersBefore = team.MemberStudentIds.ToArray();
+        var invitationsBefore = team.PendingInvitationStudentIds.ToArray();
         await repository.UpdateAsync(team);
 
         var response = await client.PatchAsync(TeamPath, content: null);
@@ -83,6 +94,8 @@ public sealed class TeamLockEndpointTests
         {
             Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
             Assert.That(stored.Status, Is.EqualTo(TeamCompositionStatus.Locked));
+            Assert.That(stored.MemberStudentIds, Is.EqualTo(membersBefore));
+            Assert.That(stored.PendingInvitationStudentIds, Is.EqualTo(invitationsBefore));
             Assert.That(stored.IsInviteOnly, Is.True);
         });
     }
