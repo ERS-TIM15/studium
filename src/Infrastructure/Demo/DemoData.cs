@@ -19,6 +19,8 @@ using Infrastructure.Enrollments;
 using Infrastructure.Materials;
 using Infrastructure.Repositories;
 using Infrastructure.Teams;
+using Application.ProjectThemes;
+using Infrastructure.ProjectThemes;
 using Studium.Domain.Entities;
 
 // Integracija ST-007 i main: Enrollment postoji i u Domain.Entities (ovde) i u Domain.Enrollments (ST-006),
@@ -32,6 +34,8 @@ public static class DemoData
     // Sintetički identifikatori demo tima (ST-021). Nisu stvarni podaci.
     public static readonly Guid DemoTeamId = Guid.Parse("66666666-6666-6666-6666-666666666666");
     public static readonly Guid DemoTeamRepresentativeId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    public static readonly Guid DemoProjectThemeRequestId = Guid.Parse("77777777-7777-7777-7777-777777777777");
+    public static readonly Guid DemoProjectThemeId = Guid.Parse("88888888-8888-8888-8888-888888888888");
 
     /// <summary>
     /// Jedan demo tim, jer kreiranje tima još nema slučaj upotrebe niti endpoint.
@@ -48,6 +52,17 @@ public static class DemoData
             teamId: DemoTeamId).Team!;
 
         return new InMemoryTeamRepository(new[] { team });
+    }
+
+    public static IProjectThemeRequestRepository CreateProjectThemeRequestRepository()
+    {
+        var request = ProjectThemeRequest.TryCreate(
+            DemoProjectThemeRequestId,
+            DemoTeamId,
+            DemoProjectThemeId,
+            DemoTeamRepresentativeId).Request!;
+
+        return new InMemoryProjectThemeRequestRepository(new[] { request });
     }
 
     public static readonly Guid ErsId = Guid.Parse("11111111-1111-1111-1111-111111111111");
