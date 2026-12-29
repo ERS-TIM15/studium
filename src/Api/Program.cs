@@ -33,7 +33,9 @@ using Application.Interfaces;
 using Application.Materials;
 using Application.Services;
 using Application.Teams;
+using Application.ProjectThemes;
 using Infrastructure.Materials;
+using Infrastructure.ProjectThemes;
 using Infrastructure.Repositories;
 using Microsoft.AspNetCore.Mvc;
 
@@ -188,6 +190,9 @@ builder.Services.AddScoped<ListTeamActivitiesHandler>();
 // Memorijski adapter mora biti singleton da bi izmene timova preživele između zahteva.
 builder.Services.AddSingleton<ITeamRepository>(_ => DemoData.CreateTeamRepository());
 builder.Services.AddScoped<SetTeamInviteOnlyHandler>();
+builder.Services.AddSingleton<IProjectThemeRequestRepository>(
+    _ => DemoData.CreateProjectThemeRequestRepository());
+builder.Services.AddScoped<WithdrawProjectThemeRequestHandler>();
 
 // ST-009: memorijsko skladište materijala do odluke o bazi (ADR).
 builder.Services.AddSingleton<IMaterialRepository, InMemoryMaterialRepository>();
@@ -410,6 +415,53 @@ app.MapPut("/teams/{teamId:guid}/invite-only", async (
             statusCode: StatusCodes.Status403Forbidden),
         SetTeamInviteOnlyStatus.Conflict => Results.Problem(
             title: "Tim je u međuvremenu izmenjen",
+            detail: result.Error,
+            statusCode: StatusCodes.Status409Conflict),
+        _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
+    };
+}).RequireAuthorization(SessionOnlyPolicy);
+
+// ST-022: predstavnik tima povlači podnet zahtev za projektnu temu.
+app.MapDelete("/project-theme-requests/{requestId:guid}", async (
+    Guid requestId,
+    ClaimsPrincipal user,
+    WithdrawProjectThemeRequestHandler handler,
+    CancellationToken cancellationToken) =>
+{
+    if (!user.TryGetSessionUserId(out var studentId))
+    {
+        return Results.Problem(
+            title: "Korisnik nije prijavljen",
+            statusCode: StatusCodes.Status401Unauthorized);
+    }
+
+    var result = await handler.HandleAsync(
+        new WithdrawProjectThemeRequestCommand(requestId, studentId),
+        cancellationToken);
+
+    return result.Status switch
+    {
+        WithdrawProjectThemeRequestStatus.Withdrawn => Results.Ok(new
+        {
+            requestId = result.RequestId,
+            teamId = result.TeamId,
+            themeId = result.ThemeId,
+            status = "withdrawn"
+        }),
+        WithdrawProjectThemeRequestStatus.RequestNotFound => Results.Problem(
+            title: "Zahtev nije pronađen",
+            detail: result.Error,
+            statusCode: StatusCodes.Status404NotFound),
+        WithdrawProjectThemeRequestStatus.Forbidden => Results.Problem(
+            title: "Nedovoljno ovlašćenje",
+            detail: result.Error,
+            statusCode: StatusCodes.Status403Forbidden),
+        WithdrawProjectThemeRequestStatus.InvalidState => Results.Problem(
+            title: "Zahtev se ne može povući",
+            detail: result.Error,
+            statusCode: StatusCodes.Status409Conflict),
+        WithdrawProjectThemeRequestStatus.Conflict => Results.Problem(
+            title: "Zahtev je u međuvremenu izmenjen",
             detail: result.Error,
             statusCode: StatusCodes.Status409Conflict),
         _ => Results.Problem(statusCode: StatusCodes.Status500InternalServerError)
